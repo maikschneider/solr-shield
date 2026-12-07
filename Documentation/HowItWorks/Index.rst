@@ -145,6 +145,10 @@ The middleware ``maikschneider/solr-shield`` runs after
     *   - No Solr parameters
         - Passed through
 
+A request counts as a suggest request if it has ``type=7384`` in the query or
+if its path ends in a suffix that a ``PageType`` route enhancer of the site
+maps to ``7384`` (e.g. ``/search/suggest.json``).
+
 ..  _how-it-works-bot-detection:
 
 Bot detection
