@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-07
+
 ### Fixed
 
 - **Suggest requests through a `PageType` route enhancer.** When the suggest type `7384` is mapped to a path suffix (e.g. `/search/suggest.json`), the request has no `type` query parameter before the page resolver runs. Such requests were handled like regular searches and rejected with `403`. The middleware now also resolves the page type from the site's decorating route enhancers ([#33](https://github.com/maikschneider/solr-shield/issues/33)).
