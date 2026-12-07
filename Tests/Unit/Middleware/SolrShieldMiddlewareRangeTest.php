@@ -14,6 +14,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use TYPO3\CMS\Core\Http\ResponseFactory;
 use TYPO3\CMS\Core\Http\ServerRequest;
+use TYPO3\CMS\Core\Routing\Enhancer\EnhancerFactory;
 use TYPO3\TestingFramework\Core\Unit\UnitTestCase;
 
 final class SolrShieldMiddlewareRangeTest extends UnitTestCase
@@ -97,7 +98,7 @@ final class SolrShieldMiddlewareRangeTest extends UnitTestCase
      */
     private function process(mixed $range): array
     {
-        $subject = new SolrShieldMiddleware(new TokenService(), new BotDetectionService(), new ResponseFactory());
+        $subject = new SolrShieldMiddleware(new TokenService(), new BotDetectionService(), new ResponseFactory(), new EnhancerFactory());
         $request = (new ServerRequest('https://example.com/search', 'GET'))
             ->withQueryParams(['_ss' => (new TokenService())->encode(self::TEMPLATE), '_sr' => $range]);
         $handler = new class() implements RequestHandlerInterface {

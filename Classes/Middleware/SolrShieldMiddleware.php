@@ -13,6 +13,11 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use TYPO3\CMS\Core\Http\RedirectResponse;
 use TYPO3\CMS\Core\Http\Uri;
+use TYPO3\CMS\Core\Routing\Enhancer\DecoratingEnhancerInterface;
+use TYPO3\CMS\Core\Routing\Enhancer\EnhancerFactory;
+use TYPO3\CMS\Core\Routing\Route;
+use TYPO3\CMS\Core\Routing\RouteCollection;
+use TYPO3\CMS\Core\Routing\SiteRouteResult;
 use TYPO3\CMS\Core\Site\Entity\Site;
 
 /**
@@ -33,6 +38,7 @@ final readonly class SolrShieldMiddleware implements MiddlewareInterface
         private TokenService $tokenService,
         private BotDetectionService $botDetectionService,
         private ResponseFactoryInterface $responseFactory,
+        private EnhancerFactory $enhancerFactory,
     ) {
     }
 
@@ -42,7 +48,7 @@ final readonly class SolrShieldMiddleware implements MiddlewareInterface
 
         $queryParams = $request->getQueryParams();
         $parsedBody = $request->getParsedBody();
-        $isSuggestRequest = (int)($queryParams['type'] ?? 0) === self::SUGGEST_PAGE_TYPE;
+        $isSuggestRequest = $this->isSuggestRequest($request);
         $hasSs = isset($queryParams['_ss']) || isset(((array)($parsedBody ?? []))['_ss']);
 
         // --- Protection 1: URI Obfuscation ---
@@ -74,6 +80,48 @@ final readonly class SolrShieldMiddleware implements MiddlewareInterface
         }
 
         return $handler->handle($request);
+    }
+
+    /**
+     * The page type is resolved by the page resolver, which runs after this
+     * middleware. Until then it is either the `type` query parameter or a path
+     * suffix that a decorating route enhancer (`PageType`) maps to the type.
+     */
+    private function isSuggestRequest(ServerRequestInterface $request): bool
+    {
+        $type = $request->getQueryParams()['type'] ?? null;
+        if (is_scalar($type) && (int)$type === self::SUGGEST_PAGE_TYPE) {
+            return true;
+        }
+
+        $site = $request->getAttribute('site');
+        $routing = $request->getAttribute('routing');
+        if (!$site instanceof Site || !$routing instanceof SiteRouteResult) {
+            return false;
+        }
+        foreach ($site->getConfiguration()['routeEnhancers'] ?? [] as $configuration) {
+            if (!is_array($configuration) || !is_string($configuration['type'] ?? null)) {
+                continue;
+            }
+            try {
+                $enhancer = $this->enhancerFactory->create($configuration['type'], $configuration);
+                if (!$enhancer instanceof DecoratingEnhancerInterface) {
+                    continue;
+                }
+                $collection = new RouteCollection();
+                $collection->add('default', new Route('/', []));
+                $enhancer->decorateForMatching($collection, $routing->getTail());
+            } catch (\Throwable) {
+                // Invalid enhancer configuration is reported by the page resolver.
+                continue;
+            }
+            $decoratedType = $collection->get('default')?->getOption('_decoratedParameters')['type'] ?? null;
+            if (is_scalar($decoratedType) && (int)$decoratedType === self::SUGGEST_PAGE_TYPE) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

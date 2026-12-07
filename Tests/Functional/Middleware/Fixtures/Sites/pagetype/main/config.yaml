@@ -1,0 +1,21 @@
+base: 'http://localhost/'
+dependencies:
+  - maikschneider/solr-shield-test
+languages:
+  -
+    title: English
+    enabled: true
+    locale: en_US
+    base: /
+    languageId: 0
+rootPageId: 1
+routeEnhancers:
+  PageTypeSuffix:
+    type: PageType
+    default: /
+    suffix: /
+    index: ''
+    map:
+      /: 0
+      suggest.json: 7384
+      feed.xml: 9818
